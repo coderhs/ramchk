@@ -10,9 +10,27 @@ A friendlier `htop` for one question: **what is eating my RAM, and what can I qu
 
 ## Install
 
+Needs [Rust](https://rustup.rs). Works on macOS and Linux.
+
 ```sh
-cargo install --path .
+curl -fsSL https://raw.githubusercontent.com/coderhs/ramchk/master/install.sh | sh
 ```
+
+Or from a clone:
+
+```sh
+git clone https://github.com/coderhs/ramchk.git && cd ramchk
+./install.sh                    # installs to ~/.local/bin
+PREFIX=/usr/local ./install.sh  # or somewhere else
+```
+
+### Building
+
+| Command | Output |
+| --- | --- |
+| `make release` | `dist/ramchk` for this machine |
+| `make universal` | `dist/ramchk-macos-universal` (Apple Silicon + Intel) |
+| `make linux` | `dist/ramchk-linux-{amd64,arm64}`, static, built in Docker |
 
 ## Use
 
@@ -25,9 +43,9 @@ ramchk --flat     # one row per process instead of per app
 
 | Key | Action |
 | --- | --- |
-| `↑↓` / `jk`, PgUp/PgDn, Home/End | move |
+| `↑↓` / `j`, PgUp/PgDn, Home/End | move |
 | `enter` / `space`, `→` `←` | expand / collapse an app's processes |
-| `x` / `d` / Del | kill the selected app or process (asks first: `y` graceful, `F` force) |
+| `x` / `k` / `d` / Del | kill the selected app or process (asks first: `y` graceful, `F` force) |
 | `s` | sort by memory / cpu / name |
 | `g` | toggle grouping by app |
 | `/` | filter |

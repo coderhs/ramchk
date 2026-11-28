@@ -233,7 +233,7 @@ impl App {
                 }
             }
             KeyCode::Down | KeyCode::Char('j') => self.move_by(1),
-            KeyCode::Up | KeyCode::Char('k') => self.move_by(-1),
+            KeyCode::Up => self.move_by(-1),
             KeyCode::PageDown => self.move_by(page),
             KeyCode::PageUp => self.move_by(-page),
             KeyCode::Home => self.state.select(Some(0)),
@@ -241,7 +241,7 @@ impl App {
             KeyCode::Enter | KeyCode::Char(' ') => self.toggle_expand(),
             KeyCode::Right | KeyCode::Char('l') => self.set_expand(true),
             KeyCode::Left | KeyCode::Char('h') => self.set_expand(false),
-            KeyCode::Char('x') | KeyCode::Delete | KeyCode::Char('d') => self.ask_kill(),
+            KeyCode::Char('x') | KeyCode::Char('k') | KeyCode::Delete | KeyCode::Char('d') => self.ask_kill(),
             KeyCode::Char('s') => {
                 self.sort = self.sort.next();
                 self.rebuild();
@@ -351,7 +351,7 @@ impl App {
             msg.push_str(&format!(", {failed} failed"));
         }
         if !force {
-            msg.push_str(". Still there? select it and press x then F to force");
+            msg.push_str(". Still there? select it and press x/k then F to force");
         }
         self.set_status(msg);
         // Give processes a moment to exit before re-reading.
@@ -538,7 +538,7 @@ impl App {
             if g.safety.killable() {
                 let mem = p.map_or_else(|| g.killable_mem(), |p| p.mem);
                 lines.push(Line::from(vec![
-                    Span::raw("x").fg(Color::Yellow).bold(),
+                    Span::raw("x/k").fg(Color::Yellow).bold(),
                     Span::raw(format!(
                         " to kill · frees ~{} → {} available",
                         fmt_bytes(mem),
@@ -594,7 +594,7 @@ impl App {
             let keys = [
                 ("↑↓", "move"),
                 ("enter", "expand"),
-                ("x", "kill"),
+                ("x/k", "kill"),
                 ("s", "sort"),
                 ("g", "group"),
                 ("/", "filter"),
