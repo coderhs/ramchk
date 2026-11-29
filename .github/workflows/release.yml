@@ -5,16 +5,23 @@ name: Release
 # formula in the coderhs/homebrew-tap tap so `brew upgrade` offers it.
 # Needs the HOMEBREW_TAP_TOKEN secret: a fine-grained token with Contents read and
 # write on coderhs/homebrew-tap only.
+# Run it from the Actions tab with a tag to redo only the tap update for that release.
 
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose formula to write to the tap, such as v0.1.0
+        required: true
 
 permissions:
   contents: write
 
 jobs:
   macos:
+    if: github.event_name == 'push'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -33,6 +40,7 @@ jobs:
           path: ramchk-*.tar.gz
 
   linux:
+    if: github.event_name == 'push'
     strategy:
       matrix:
         include:
@@ -53,6 +61,7 @@ jobs:
           path: ramchk-*.tar.gz
 
   release:
+    if: github.event_name == 'push'
     needs: [macos, linux]
     runs-on: ubuntu-24.04
     steps:
@@ -65,7 +74,11 @@ jobs:
 
   homebrew:
     needs: release
+    # On a manual run the build and release jobs are skipped, and this runs alone.
+    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: macos-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -78,7 +91,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p tap/Formula
-          scripts/homebrew-formula.sh "$GITHUB_REF_NAME" > tap/Formula/ramchk.rb
+          scripts/homebrew-formula.sh "$TAG" > tap/Formula/ramchk.rb
       # Installs it and runs its test. Not `brew audit`/`brew style`: they reject the
       # per-platform urls that a formula of prebuilt binaries needs.
       - name: Check it
@@ -94,8 +107,12 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/ramchk.rb
-          git diff --cached --quiet && { echo "formula already up to date"; exit 0; }
-          git commit -m "ramchk ${GITHUB_REF_NAME#v}"
+          if git diff --cached --quiet; then
+            echo "formula already up to date; checking that the token can still push"
+            git push --dry-run
+            exit 0
+          fi
+          git commit -m "ramchk ${TAG#v}"
           # Other projects publish to the same tap; take their commits first.
           git pull --rebase
           git push
