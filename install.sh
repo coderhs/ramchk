@@ -2,15 +2,15 @@
 # Build and install ramchk from source.
 #
 #   From a clone:   ./install.sh
-#   One-liner:      curl -fsSL https://raw.githubusercontent.com/coderhs/ramchk/master/install.sh | sh
+#   One-liner:      curl -fsSL https://raw.githubusercontent.com/coderhs/ramchk/main/install.sh | sh
 #
 # Options (env vars):
 #   PREFIX=/usr/local   install to $PREFIX/bin (default: ~/.local/bin)
-#   REF=v0.1.0          branch or tag to build when not run from a clone (default: master)
+#   REF=v0.1.0          branch or tag to build when not run from a clone (default: main)
 set -eu
 
 REPO_URL="https://github.com/coderhs/ramchk.git"
-REF="${REF:-master}"
+REF="${REF:-main}"
 BIN_DIR="${PREFIX:-$HOME/.local}/bin"
 
 say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }

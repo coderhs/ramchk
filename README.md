@@ -10,10 +10,18 @@ A friendlier `htop` for one question: **what is eating my RAM, and what can I qu
 
 ## Install
 
-Needs [Rust](https://rustup.rs). Works on macOS and Linux.
+With [Homebrew](https://brew.sh), on macOS or Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/coderhs/ramchk/master/install.sh | sh
+brew install coderhs/tap/ramchk
+```
+
+`brew upgrade ramchk` updates it.
+
+Or build it from source, which needs [Rust](https://rustup.rs):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/coderhs/ramchk/main/install.sh | sh
 ```
 
 Or from a clone:
