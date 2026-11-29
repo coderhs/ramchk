@@ -1,0 +1,101 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds ramchk for macOS (one universal binary) and Linux
+# (static, x86-64 and arm64), publishes a GitHub release with them, then updates the
+# formula in the coderhs/homebrew-tap tap so `brew upgrade` offers it.
+# Needs the HOMEBREW_TAP_DEPLOY_KEY secret: the private half of a deploy key with
+# write access on coderhs/homebrew-tap, so this workflow can push there and nowhere else.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p out
+          lipo -create -output out/ramchk \
+            target/aarch64-apple-darwin/release/ramchk \
+            target/x86_64-apple-darwin/release/ramchk
+          tar -C out -czf "ramchk-${GITHUB_REF_NAME#v}-macos-universal.tar.gz" ramchk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-universal
+          path: ramchk-*.tar.gz
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, arch: amd64, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, arch: arm64, target: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends musl-tools
+      - run: rustup target add ${{ matrix.target }}
+      - run: |
+          cargo build --release --locked --target ${{ matrix.target }}
+          tar -C target/${{ matrix.target }}/release -czf \
+            "ramchk-${GITHUB_REF_NAME#v}-linux-${{ matrix.arch }}.tar.gz" ramchk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: ramchk-*.tar.gz
+
+  release:
+    needs: [macos, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" ramchk-*.tar.gz -R "$GITHUB_REPOSITORY" --generate-notes
+
+  homebrew:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: coderhs/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Write the formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p tap/Formula
+          scripts/homebrew-formula.sh "$GITHUB_REF_NAME" > tap/Formula/ramchk.rb
+      # Installs it and runs its test. Not `brew audit`/`brew style`: they reject the
+      # per-platform urls that a formula of prebuilt binaries needs.
+      - name: Check it
+        run: |
+          brew tap-new --no-git local/check
+          mkdir -p "$(brew --repository local/check)/Formula"
+          cp tap/Formula/ramchk.rb "$(brew --repository local/check)/Formula/"
+          brew install local/check/ramchk
+          brew test local/check/ramchk
+      - name: Commit to the tap
+        working-directory: tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/ramchk.rb
+          git diff --cached --quiet && { echo "formula already up to date"; exit 0; }
+          git commit -m "ramchk ${GITHUB_REF_NAME#v}"
+          # Other projects publish to the same tap; take their commits first.
+          git pull --rebase
+          git push
