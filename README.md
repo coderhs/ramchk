@@ -2,6 +2,8 @@
 
 A friendlier `htop` for one question: **what is eating my RAM, and what can I quit to get it back?**
 
+![ramchk's interactive view, shown with sample data](docs/screenshot.png)
+
 - **Groups processes by app.** 40 "Google Chrome Helper (Renderer)" processes become one "Google Chrome" row. macOS helpers (VMs, WebKit, XPC services) are charged to the app that started them, the way Activity Monitor does it.
 - **Shows real memory.** On macOS it reads each process's *physical footprint* (the number Activity Monitor shows) instead of RSS, which counts shared pages more than once.
 - **Says what's safe to kill:** `safe` (regular apps), `caution` (CLI tools, dev servers, VMs), `this term` (the session you're in), `system` (the OS).
